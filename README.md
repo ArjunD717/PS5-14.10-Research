@@ -1,8 +1,30 @@
 # PS5 Firmware 14.10 - Kernel Research
 
-Open community kernel exploit research on PlayStation 5 firmware **14.10**. This project attacks the PS5 security stack from two directions: a **Lua 5.1 loader** (TCP 9026, via game save exploit) for direct kernel/syscall research, and a **WebKit browser engine** targeting CVEs absent from the PS5's Safari 17.0 fork. 3326 probe scripts (2931 Lua, 66 JS, 329 HTML), 3472 result captures, 264 technical documents, 235+ merged PRs, 180+ documented dead ends, 58 research phases.
+Open community kernel exploit research on PlayStation 5 firmware **14.10**. This project attacks the PS5 security stack from two directions: a **Lua 5.1 loader** (TCP 9026, via game save exploit) for direct kernel/syscall research, and a **WebKit browser engine** targeting CVEs absent from the PS5's Safari 17.0 fork. 4012 probe scripts (3539 Lua, 81 JS, 392 HTML), 4366 result captures, 264 technical documents, 235+ merged PRs, 180+ documented dead ends, 60 research phases.
 
 > **Goal:** Userland code execution → kernel R/W → hypervisor bypass. Kernel read/write on 14.10 is **not demonstrated yet**. The Lua loader kernel attack surface is **exhausted** — zero kernel pointers across ~400 syscalls, ~32M ioctl calls, and every known info-leak technique. **WebKit FontFace UAF is the active exploit vector**: arbitrary WebProcess read primitive, KASLR defeat, WebProcess base address, ROP gadgets, and **RIP control confirmed on device** (instruction pointer redirect via forged vtable). ROP chain toward kernel R/W is in progress.
+
+---
+
+## Community
+
+<a href="https://discord.gg/xdUZ7RpgC4">
+<img src="https://img.shields.io/badge/JOIN-Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord" height="60"/>
+</a>
+
+Join the Discord to follow progress, offer testing help, or discuss findings. **We need testers with PS5 consoles on firmware 14.00-14.10** to run data-collection probes (read-only, does not modify your console). Instructions are in the `#testing` channel.
+
+---
+
+## Help Wanted: 14.10 Testers
+
+We have **RIP control** (instruction pointer redirect) confirmed on PS5 14.10 via WebKit FontFace UAF. The full exploit chain needs firmware-specific module offsets that can only be gathered from consoles running 14.00-14.10. 
+
+**What testers do:** Change your DNS setting, open the User Guide browser, and run a data-collection probe. It reads memory addresses from the browser process and reports them. Takes 30-60 seconds. Your console is NOT modified in any way.
+
+**What we collect:** WebProcess module layout (base addresses, vtable pointers, RVAs). This data calibrates the ROP chain offsets for your firmware version.
+
+See `probes/phase13_webkit/data-gather/` for the probe tools, or join the Discord for step-by-step instructions.
 
 ---
 
@@ -17,7 +39,7 @@ This work is licensed under [CC BY-NC 4.0](LICENSE). You are free to share and a
 <a href="https://www.paypal.me/SalwanStudios">
 <img src="https://img.shields.io/badge/DONATE-PayPal-blue?style=for-the-badge&logo=paypal&logoColor=white" alt="Donate via PayPal" height="60"/>
 </a>
-<a href="https://ko-fi.com/ng643">
+<a href="https://ko-fi.com/ziggymar">
 <img src="https://img.shields.io/badge/BUY%20A%20COFFEE-Ko--fi-ff5f5f?style=for-the-badge&logo=kofi&logoColor=white" alt="Support on Ko-fi" height="60"/>
 </a>
 
@@ -96,9 +118,9 @@ See [docs/WEBKIT_FINDINGS.md](docs/WEBKIT_FINDINGS.md), [docs/WEBKIT_CORPUS.md](
 <!-- RESEARCH_PROGRESS:START -->
 ## Research progress
 
-[![14.10 evidence-weighted milestone estimate: 65/100](docs/images/research_progress.svg)](docs/PROGRESS_AUDIT.md)
+[![14.10 evidence-weighted milestone estimate: 75/100](docs/images/research_progress.svg)](docs/PROGRESS_AUDIT.md)
 
-**65/100 (~65%) on a subjective, evidence-weighted milestone rubric.** This is not a measured percentage of unknown exploit work, time remaining, or probability of success. **Kernel read/write on 14.10 is not demonstrated.** Hypervisor bypass is excluded from this score.
+**75/100 (~75%) on a subjective, evidence-weighted milestone rubric.** This is not a measured percentage of unknown exploit work, time remaining, or probability of success. **Kernel read/write on 14.10 is not demonstrated.** Hypervisor bypass is excluded from this score.
 
 | Milestone | Points earned / weight |
 |---|---:|
@@ -106,13 +128,14 @@ See [docs/WEBKIT_FINDINGS.md](docs/WEBKIT_FINDINGS.md), [docs/WEBKIT_CORPUS.md](
 | Probe tooling and captured evidence | 10/10 |
 | Target characterization | 15/15 |
 | Kernel attack surface mapping | 10/10 |
-| WebKit / JSC attack vector | 9/10 |
+| WebKit / JSC attack vector | 10/10 |
 | Exploit infrastructure | 5/5 |
+| Userland code execution / ROP toward syscall past CFI | 9/12 |
 | Validated 14.10 kernel vulnerability | 6/10 |
-| Demonstrated 14.10 kernel read/write | 0/15 |
-| Repeatable complete kernel exploit | 0/15 |
+| Demonstrated 14.10 kernel read/write | 0/10 |
+| Repeatable complete kernel exploit | 0/8 |
 
-Audited 2026-11-01. [Evidence and counting rules](docs/PROGRESS_AUDIT.md) · [Machine-readable rubric](docs/progress.json) · [Website](https://marwanmohamed.ca/researchps5#research-progress)
+Audited 2026-11-22. [Evidence and counting rules](docs/PROGRESS_AUDIT.md) · [Machine-readable rubric](docs/progress.json) · [Website](https://marwanmohamed.ca/researchps5#research-progress)
 
 **Correction:** Probe 45c retracts earlier `fn_addr`/ROP execution and W^X-bypass claims. Those are not credited by this meter; historical diagrams and older findings are not current proof. 13.60 artifacts do not establish 14.10 exploitability.
 <!-- RESEARCH_PROGRESS:END -->
@@ -262,7 +285,7 @@ Post-Safari-17.0 regression tests targeting WebKit bugs the PS5 browser engine p
 
 - **AIO double-free** — DEAD (2026-10-25): double-STATUS not double-free, D exclusive lock serializes entry_dispose (probe 70e, 1500+ races, zero corruption)
 - **fd-close/sendmsg race** — 20 iterations clean (534e), no progression
-- **UMTX PI orphaned waiter** — real kernel state touched (274e/274f) but DoS only, no controlled corruption
+- **UMTX PI orphaned waiter** — real kernel state touched (146e/146f) but DoS only, no controlled corruption
 - **Lua loader kernel surface** — EXHAUSTED: zero kernel pointers across ~400 syscalls, ~32M ioctl calls
 
 ---
@@ -327,7 +350,7 @@ graph LR
 ## Repository Structure
 
 ```
-probes/                              # 3326 probe scripts (2931 Lua + 66 JS + 329 HTML) across 58 phases
+probes/                              # 4012 probe scripts (3539 Lua + 81 JS + 392 HTML) across 60 phases
   phase1_identity_layout/            # 01-08: system ID, syscalls, memory layout
   phase2_kernel_objects/             # 09-21: UMTX, nwake, dmem, AIO, kqueue
   phase3_signals_codexec/            # 22-26: signals, sigaltstack, W^X, XOM
